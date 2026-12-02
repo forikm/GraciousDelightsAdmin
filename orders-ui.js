@@ -39,12 +39,18 @@ export function createOrderingUI(ui) {
   const orders = () => getState().orders || [];
   const date = new Intl.DateTimeFormat('en-PH', {dateStyle:'medium', timeStyle:'short'});
   let filter = 'pending';
+  let search = '';
 
   const inProgress = order => ['accepted', 'ready'].includes(order.status);
   const filtered = view => orders().filter(order => view === 'all' ||
     (view === 'active' ? inProgress(order) : order.status === view));
   const pendingCount = () => filtered('pending').length;
   const countLabel = count => `${count} ${count === 1 ? 'request' : 'requests'}`;
+  const matchingOrders = () => {
+    const term = search.trim().toLowerCase();
+    return filtered(filter).filter(order => [order.reference, order.customer.name]
+      .some(value => value.toLowerCase().includes(term)));
+  };
 
   function itemSummary(order) {
     return `<div class="order-items">${order.items.map(item => `
@@ -64,6 +70,7 @@ export function createOrderingUI(ui) {
 
   function orderCards(shown) {
     if (!shown.length) {
+      if (search.trim()) return '<div class="empty-state"><h3>No matching requests</h3><p>Try another name, reference, or status.</p></div>';
       return `<div class="empty-state"><h3>${filter === 'pending' ? 'No requests need review' : 'No requests in this view'}</h3>
         <p>${filter === 'pending' ? 'New customer requests will appear here.' : 'Choose another status to see more requests.'}</p></div>`;
     }
@@ -88,15 +95,20 @@ export function createOrderingUI(ui) {
   }
 
   function adminOrders() {
-    const shown = filtered(filter);
+    const shown = matchingOrders();
     return `<section class="order-inbox" aria-labelledby="inbox-title">
       <div class="orders-toolbar">
         <div><h2 id="inbox-title">Order inbox</h2><p class="inbox-count" id="orders-count" role="status">${countLabel(shown.length)}</p></div>
-        <label for="order-filter">Filter by status
-          <select id="order-filter">
-            ${VIEWS.map(([value, label]) => `<option value="${value}" ${filter === value ? 'selected' : ''}>${label} (${filtered(value).length})</option>`).join('')}
-          </select>
-        </label>
+        <div class="order-filters admin-search-tools">
+          <label for="order-search">Find an order
+            <input id="order-search" type="search" value="${esc(search)}" placeholder="Reference or customer name">
+          </label>
+          <label for="order-filter">Filter by status
+            <select id="order-filter">
+              ${VIEWS.map(([value, label]) => `<option value="${value}" ${filter === value ? 'selected' : ''}>${label} (${filtered(value).length})</option>`).join('')}
+            </select>
+          </label>
+        </div>
       </div>
       <div id="orders-list">${orderCards(shown)}</div>
       <details class="order-help"><summary>How orders affect stock</summary><p>Open requests reserve finished products. Completion deducts those units from stock. Declining or cancelling releases the reservation. Production accounts for ingredients separately.</p></details>
@@ -104,12 +116,19 @@ export function createOrderingUI(ui) {
   }
 
   function wireAdmin() {
-    $('#order-filter')?.addEventListener('change', event => {
-      filter = event.target.value;
-      const shown = filtered(filter);
-      // Keep the native filter mounted while replacing its results.
+    function refreshResults() {
+      const shown = matchingOrders();
+      // Update results without moving focus out of the search or status control.
       $('#orders-list').innerHTML = orderCards(shown);
       $('#orders-count').textContent = countLabel(shown.length);
+    }
+    $('#order-filter')?.addEventListener('change', event => {
+      filter = event.target.value;
+      refreshResults();
+    });
+    $('#order-search')?.addEventListener('input', event => {
+      search = event.target.value;
+      refreshResults();
     });
   }
 

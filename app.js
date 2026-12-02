@@ -38,6 +38,7 @@ const paths = {
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.box}</svg>`;
 let state, storageError = '', mode = 'shop', section = 'products', category = 'All delights', query = '', sort = 'featured', availableOnly = false;
 let deferredInstall, toastTimer, installDismissed = false;
+let productQuery = '';
 let soundEnabled=false,orderAudio;
 // Audio requires a user gesture; enable again after opening or reloading the workspace.
 function orderSound(){
@@ -223,7 +224,18 @@ function renderAdmin() {
   } else if (section === 'presentation') {
     renderPresentationHistory(body,state.products);
   } else if (section === 'products') {
-    body.innerHTML = `${state.products.some(p=>PRODUCT_PHOTOS[p.id] && p.image.startsWith('assets/menu-signs/'))?'<p><button class="button secondary" data-action="apply-product-photos">Use verified Facebook photos</button></p>':''}${SIGN_CATALOG.some(item=>!state.products.some(p=>p.id===item.id || p.name.toLowerCase()===item.name.toLowerCase()))?`<p><button class="button secondary" data-action="import-sign-menu">Add products from menu signs</button></p>`:''}<div class="stats-grid"><div class="stat"><span>Products on the menu</span><strong>${state.products.filter(p => p.active).length}<small>published delights</small></strong>${icon('box')}</div><div class="stat"><span>Ready to enjoy</span><strong>${state.products.reduce((n,p)=>n+p.stock,0)}<small>units in stock</small></strong>${icon('cake')}</div><div class="stat"><span>Running low</span><strong>${state.products.filter(p=>p.stock<=3).length}<small>products · 3 units or fewer</small></strong>${icon('history')}</div></div><div class="info-banner">${icon('leaf')}<span><strong>Inventory that follows your recipes.</strong> Producing stock deducts ingredients automatically. Set each product’s stock capacity in its product settings.</span></div><div class="table-wrap"><table><thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Can make</th><th>Actions</th></tr></thead><tbody>${state.products.map(p=>`<tr><td><div class="table-product">${productPhoto(p)}<div><strong>${esc(p.name)}</strong><small>${esc(p.category)}${p.active?'':' · Hidden'}</small></div></div></td><td>${money(p.price)}</td><td>${stockBadge(p)}<small class="reserved-stock">${p.stock} on hand${reserved(state,p.id)?` · ${reserved(state,p.id)} reserved`:''}</small></td><td><span class="make-capacity">${p.recipePending?'Recipe needed':capacity(state,p)+' units'}</span></td><td><div class="table-actions"><button class="small-button" data-action="produce" data-id="${p.id}" ${capacity(state,p)===0?'disabled':''}>${icon('plus')} Stock</button><button class="icon-button" data-action="edit-product" data-id="${p.id}" aria-label="Edit ${esc(p.name)}">${icon('edit')}</button></div></td></tr>`).join('')}</tbody></table></div>`;
+    body.innerHTML = `${state.products.some(p=>PRODUCT_PHOTOS[p.id] && p.image.startsWith('assets/menu-signs/'))?'<p><button class="button secondary" data-action="apply-product-photos">Use verified Facebook photos</button></p>':''}${SIGN_CATALOG.some(item=>!state.products.some(p=>p.id===item.id || p.name.toLowerCase()===item.name.toLowerCase()))?`<p><button class="button secondary" data-action="import-sign-menu">Add products from menu signs</button></p>`:''}<div class="stats-grid"><div class="stat"><span>Products on the menu</span><strong>${state.products.filter(p => p.active).length}<small>published delights</small></strong>${icon('box')}</div><div class="stat"><span>Ready to enjoy</span><strong>${state.products.reduce((n,p)=>n+p.stock,0)}<small>units in stock</small></strong>${icon('cake')}</div><div class="stat"><span>Running low</span><strong>${state.products.filter(p=>p.stock<=3).length}<small>products · 3 units or fewer</small></strong>${icon('history')}</div></div><div class="info-banner">${icon('leaf')}<span><strong>Inventory that follows your recipes.</strong> Producing stock deducts ingredients automatically. Set each product’s stock capacity in its product settings.</span></div><div class="admin-search-tools">
+  <label for="product-search">Find a product
+    <input id="product-search" type="search" value="${esc(productQuery)}" placeholder="Name, category, or size">
+  </label>
+  <p id="product-count" role="status"></p>
+</div>
+<div id="product-results"></div>`;
+    renderProductResults();
+    $('#product-search').addEventListener('input', event => {
+      productQuery = event.target.value;
+      renderProductResults();
+    });
   } else if (section === 'inventory') {
     body.innerHTML = `${SIGN_CATALOG.some(item=>!state.products.some(p=>p.id===item.id || p.name.toLowerCase()===item.name.toLowerCase()))?`<p><button class="button secondary" data-action="import-sign-menu">Add products from menu signs</button></p>`:''}<div class="stats-grid"><div class="stat"><span>Kitchen essentials</span><strong>${state.ingredients.length}<small>tracked ingredients</small></strong>${icon('leaf')}</div><div class="stat"><span>Need replenishing</span><strong>${lowIngredients.length}<small>at or below their threshold</small></strong>${icon('history')}</div><div class="stat"><span>Base units</span><strong class="units-stat">g / ml / pcs<small>used in all recipes</small></strong>${icon('book')}</div></div>${lowIngredients.length?`<div class="info-banner warning">${icon('history')}<span><strong>Time for a kitchen restock.</strong> ${lowIngredients.map(i=>esc(i.name)).join(', ')} ${lowIngredients.length===1?'is':'are'} running low.</span></div>`:''}<div class="table-wrap"><table><thead><tr><th>Ingredient</th><th>On hand</th><th>Low stock at</th><th>Status</th><th>Actions</th></tr></thead><tbody>${state.ingredients.map(i=>`<tr><td><strong>${esc(i.name)}</strong></td><td><strong>${number(i.quantity)}</strong> <span class="subtle">${i.unit}</span></td><td>${number(i.threshold)} ${i.unit}</td><td><span class="stock ${i.quantity<=i.threshold?'low':''}"><span class="dot"></span>${i.quantity<=i.threshold?'Low stock':'Healthy'}</span></td><td><div class="table-actions"><button class="small-button" data-action="receive" data-id="${i.id}">${icon('plus')} Receive</button><button class="icon-button" data-action="adjust-ingredient" data-id="${i.id}" aria-label="Adjust ${esc(i.name)}">${icon('edit')}</button></div></td></tr>`).join('')}</tbody></table></div><p class="help-note">Enter weights in grams and liquids in milliliters. Example: 1 kg = 1,000 g. Piece quantities must be whole numbers.</p>`;
   } else if (section === 'recipes') {
@@ -235,6 +247,40 @@ function renderAdmin() {
 
   }
 }
+function renderProductResults() {
+  const term = productQuery.trim().toLowerCase();
+  const products = state.products.filter(p => [p.name, p.category, p.portion].join(' ').toLowerCase().includes(term));
+  $('#product-count').textContent = `${products.length} ${products.length === 1 ? 'product' : 'products'}`;
+  if (!products.length) {
+    $('#product-results').innerHTML = '<div class="empty-state"><h3>No products found</h3><p>Try a different name, category, or size.</p></div>';
+    return;
+  }
+  const entries = products.map(p => {
+    const makeable = capacity(state, p);
+    const held = reserved(state, p.id);
+    const label = `${esc(p.category)}${p.active ? '' : ' · Hidden'}`;
+    const actions = `<div class="product-stock-actions">
+      <button class="small-button" data-action="produce" data-id="${esc(p.id)}" aria-label="Stock ${esc(p.name)}" ${makeable === 0 ? 'disabled' : ''}>${icon('plus')} Stock</button>
+      <button class="small-button" data-action="edit-product" data-id="${esc(p.id)}" aria-label="Edit ${esc(p.name)}">${icon('edit')} Edit</button>
+    </div>`;
+    return {
+      name: esc(p.name), image: productPhoto(p), label, actions, price: money(p.price),
+      stock: stockBadge(p), onHand: `${p.stock} on hand${held ? ` · ${held} reserved` : ''}`,
+      capacity: p.recipePending ? 'Recipe needed' : `${makeable} units`
+    };
+  });
+  // Cards keep both actions in reach on phones while the table supports comparison on wider screens.
+  $('#product-results').innerHTML = `<div class="table-wrap products-table"><table>
+    <thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Can make</th><th>Actions</th></tr></thead>
+    <tbody>${entries.map(p => `<tr><td><div class="table-product">${p.image}<div><strong>${p.name}</strong><small>${p.label}</small></div></div></td>
+      <td>${p.price}</td><td>${p.stock}<small class="reserved-stock">${p.onHand}</small></td><td><span class="make-capacity">${p.capacity}</span></td><td>${p.actions}</td></tr>`).join('')}</tbody>
+  </table></div><div class="products-mobile">${entries.map(p => `<article class="product-stock-card">
+    <div class="table-product">${p.image}<div><h3>${p.name}</h3><small>${p.label}</small></div></div>
+    <div class="product-stock-summary"><div>${p.stock}<small class="reserved-stock">${p.onHand}</small></div><strong>${p.price}</strong></div>
+    <p class="product-stock-capacity">${p.capacity === 'Recipe needed' ? p.capacity : `Can make ${p.capacity}`}</p>${p.actions}
+  </article>`).join('')}</div>`;
+}
+
 function applyProductPhotos(){
   const revision=state.revision;
   const candidates=state.products.filter(p=>PRODUCT_PHOTOS[p.id] && p.image.startsWith('assets/menu-signs/'));
