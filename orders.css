@@ -107,10 +107,10 @@
   .order-filters { justify-content: stretch; }
 }
 .admin-order-card { padding: clamp(16px, 3vw, 24px); margin-bottom: 16px; }
-.admin-order-card .order-heading h3 { font: 650 16px/1.4 var(--sans); color: var(--wine); }
+.order-inbox .order-heading h2 { font: 650 16px/1.4 var(--sans); color: var(--wine); }
 .admin-order-card .order-heading time { display: block; font-size: 13px; color: var(--muted); margin-top: 4px; }
 .admin-order-columns > * { min-width: 0; }
-.order-customer h4 { font-size: 16px; line-height: 1.4; margin: 0; }
+.order-inbox .order-customer h3 { font: 650 16px/1.4 var(--sans); margin: 0; }
 .order-customer :is(a, p, p > strong) { font-size: 14px; }
 .order-customer a { min-height: 24px; text-decoration: underline; }
 .order-customer p { white-space: normal; }

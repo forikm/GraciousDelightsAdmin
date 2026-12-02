@@ -46,12 +46,6 @@
   .announcement-photo-grid { gap: 8px; }
 }
 
-.announcement-guide {
-  margin: 0 0 16px;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.5;
-}
 
 @media (max-width: 650px) {
   .announcement-heading {
