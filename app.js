@@ -57,8 +57,8 @@ const standalone = window.matchMedia('(display-mode: standalone)');
 const isInstalled = () => standalone.matches || navigator.standalone === true;
 function installPromotion() {
   const panel = $('#install-promotion');
-  panel.hidden = isInstalled() || installDismissed;
-  panel.innerHTML = `<div><strong>Kitchen admin on your phone</strong><span>Open the kitchen inbox from your home screen.</span></div><button class="button primary" data-action="install">${icon('download')} ${deferredInstall ? 'Install app' : 'Get the app'}</button><button class="icon-button" data-action="dismiss-install" aria-label="Dismiss installation suggestion">${icon('close')}</button>`;
+  panel.hidden = !state.admin || isInstalled() || installDismissed;
+  panel.innerHTML = `<strong>Kitchen app</strong><button class="button primary" data-action="install">${icon('download')} Install</button><button class="icon-button" data-action="dismiss-install" aria-label="Dismiss installation suggestion">${icon('close')}</button>`;
   document.querySelectorAll('.install-button, [data-mobile-install]').forEach(button => { button.hidden = isInstalled(); });
 }
 state = {version:1,revision:0,products:[],ingredients:[],activity:[],orders:[],admin:false,myOrderIds:[]};
